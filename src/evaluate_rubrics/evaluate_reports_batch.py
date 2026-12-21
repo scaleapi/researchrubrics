@@ -117,9 +117,13 @@ async def evaluate_all_reports(agent_responses_dir: str = None, output_file: str
     print("="*60)
     
     # Calculate average compliance score
-    overall_avg_compliance = sum(compliance_scores.values()) / len(compliance_scores) if compliance_scores else 0.0
+    scored = [v for v in compliance_scores.values() if v == v]  # drop NaN (failed judge calls)
+    overall_avg_compliance = sum(scored) / len(scored) if scored else 0.0
+    n_failed_calls = sum(1 for r in all_results if not r['success'])
     
     print(f"\nTotal Samples Evaluated: {len(compliance_scores)}")
+    print(f"Failed judge calls: {n_failed_calls}")
+    print(f"Samples left out of the average (failed judge call): {len(compliance_scores) - len(scored)}")
     print(f"Total Rubric Evaluations: {len(all_results)}")
     print(f"Average Compliance Score: {overall_avg_compliance:.3f}")
     print(f"Total Cost: ${total_cost:.4f}")

@@ -7,6 +7,21 @@ from pathlib import Path
 from collections import defaultdict
 
 
+def compliance_score(scores, weights, successes):
+    """Weighted compliance score for one sample, or None if it cannot be scored.
+
+    A failed judge call (``success`` false) is recorded with score 0.0, which on a
+    negative-weight (penalty) criterion reads as "not violated" and raises the score.
+    Dropping the row does not fix that either (penalty weights are not in the denominator),
+    so a sample with any failed call, or with no rows, is reported as unscored.
+    """
+    if not scores or not all(successes):
+        return None
+    numerator = sum(score * weight for score, weight in zip(scores, weights))
+    denominator = sum(w for w in weights if w > 0)
+    return numerator / denominator if denominator > 0 else 0.0
+
+
 def main(results_file=None):
     base_dir = Path(__file__).parent.parent.parent
     
@@ -30,19 +45,27 @@ def main(results_file=None):
     
     # Calculate compliance scores per sample
     compliance_scores = {}
+    unscored_samples = []
+    n_failed_calls = 0
     for sample_id, results in sample_results.items():
         scores = [r['score'] for r in results]
         weights = [r['weight'] for r in results]
-        numerator = sum(score * weight for score, weight in zip(scores, weights))
-        denominator = sum(w for w in weights if w > 0)
-        compliance_scores[sample_id] = numerator / denominator if denominator > 0 else 0.0
+        successes = [r.get('success', True) for r in results]
+        n_failed_calls += sum(1 for ok in successes if not ok)
+        score = compliance_score(scores, weights, successes)
+        if score is None:
+            unscored_samples.append(sample_id)
+        else:
+            compliance_scores[sample_id] = score
     
     # Print results
     avg_score = sum(compliance_scores.values()) / len(compliance_scores) if compliance_scores else 0.0
     print("\n" + "="*60)
     print("COMPLIANCE SCORE SUMMARY")
     print("="*60)
-    print(f"\nTotal Samples: {len(compliance_scores)}")
+    print(f"\nTotal Samples: {len(compliance_scores) + len(unscored_samples)}")
+    print(f"Failed judge calls: {n_failed_calls}")
+    print(f"Samples left out of the average (failed judge call or no graded rows): {len(unscored_samples)}")
     print(f"Average Compliance Score: {avg_score:.4f}")
 
 
