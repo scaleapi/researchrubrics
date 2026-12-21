@@ -184,6 +184,7 @@ python calculate_compliance_score.py
 - Binary grading: Satisfied = 1.0, Not Satisfied = 0.0
 - Compliance Score = Σ(weight × score) / Σ(positive weights)
 - Excludes negative-weight rubrics from denominator
+- A sample with any failed judge call (`success` false) is left out of the average, and the number of failed calls and excluded samples is printed
 
 **Output**: Displays compliance scores for each evaluated report
 

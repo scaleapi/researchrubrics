@@ -577,11 +577,18 @@ async def evaluate_task_rubrics(markdown_file_path: str, rubrics_jsonl_path: str
     # Add sample_id to results
     results_df['sample_id'] = sample_id
     
-    # Calculate compliance score
-    numerator = sum(results_df.iloc[i]['score'] * rubrics[i]['weight'] 
-                   for i in range(len(results_df)))
-    denominator = sum(rubric['weight'] for rubric in rubrics if rubric['weight'] > 0)
-    compliance_score = numerator / denominator if denominator > 0 else 0.0
+    # Calculate compliance score. A failed judge call is stored as score 0.0, which on a
+    # negative-weight (penalty) criterion reads as "not violated"; a report with any failed
+    # call is left unscored (NaN) rather than scored.
+    if len(results_df) == 0 or not results_df['success'].all():
+        n_failed = int((~results_df['success']).sum()) if len(results_df) else 0
+        logger.warning(f"{sample_id}: {n_failed} judge call(s) failed; compliance score not computed")
+        compliance_score = float('nan')
+    else:
+        numerator = sum(results_df.iloc[i]['score'] * rubrics[i]['weight']
+                       for i in range(len(results_df)))
+        denominator = sum(rubric['weight'] for rubric in rubrics if rubric['weight'] > 0)
+        compliance_score = numerator / denominator if denominator > 0 else 0.0
     
     return results_df, compliance_score
 
